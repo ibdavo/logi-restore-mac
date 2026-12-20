@@ -1,0 +1,4 @@
+*.zip
+*.db*
+*.log
+/logi-restore

@@ -1,0 +1,11 @@
+# Requirements and recovery proposal
+
+Recover a missing Options+ settings database for the current macOS user from a trusted, consolidated ZIP. No administrator privileges, cloud services, persistent application state, downloads or spending. The only outputs are the recovered file and local audit reports. Keep user data outside Git.
+
+1. Inventory standard app, agent, updater and launch files. Report missing components for IT. Do not install software or modify system directories.
+2. Verify a separately supplied SHA-256 digest, a single regular settings.db entry, bounded size and SQLite integrity. Preview by default.
+3. Require explicit apply, installed app and agent, idle processes, no database sidecars and a safe user destination. Stage privately, publish without replacement and verify contents. Preserve any existing file, including conflicting settings.
+4. Log timestamped decisions, source, destination, sizes, hashes, errors, totals and next steps without recording settings contents. Fail closed on preflight errors.
+5. Accept after local Go tests, vet, Intel and Apple silicon builds, actual archive preview and isolated copy/repeat test. Real workplace compatibility and profile behavior require a separate authorized Mac trial.
+
+Prerequisites include a Go toolchain, macOS system tools, a trusted backup and workplace approval. Existing settings migration, OS permissions, pairing and repair of missing binaries remain outside this utility. Avoid changing an existing profile because it may contain newer work-specific settings.
