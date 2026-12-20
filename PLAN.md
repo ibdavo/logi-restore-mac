@@ -17,3 +17,7 @@ Compare portable JSON preferences, the preference plist and consolidated databas
 ## Additional file review for issue #4
 
 Restore the null device placeholder and render Flow XML using the destination Bonjour name. Require valid local host syntax and never copy Flow pairings. Retain the two versioned catalogs as separate reference data for authorized IT review. Leave consent, permissions, empty migration state and installer metadata on the target. Validate hostname substitution, partial reruns and extraction using README commands.
+
+## Native interface for issue #5
+
+Use Go and AppKit through a vendored purego bridge. Reuse the recovery engine, gate Repair on a current preview and confirmation, display per-file outcomes and keep a separate log for every pass. Accept after offline build checks for Intel and Apple silicon, GUI smoke test on this Mac and verification of the source archive. Keep private inputs outside Git. No additional spending.
