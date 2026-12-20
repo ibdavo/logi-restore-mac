@@ -155,11 +155,14 @@ func TestArchive(t *testing.T) {
 func TestPrivateBackup(t *testing.T) {
 	path := os.Getenv("LOGI_TEST_ARCHIVE")
 	if path == "" {
-		t.Skip("optional local archive")
+		path = "Logi-Config.zip"
 	}
 	r, _ := fixture(t)
 	r.source = path
 	r.digest = os.Getenv("LOGI_TEST_SHA256")
+	if os.Getenv("LOGI_TEST_ARCHIVE") == "" {
+		r.digest = defaultHash(path)
+	}
 	b, e := r.backup()
 	if e != nil {
 		t.Fatal(e)

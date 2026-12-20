@@ -6,27 +6,22 @@ Use this Go utility to find and restore up to six missing Options+ configuration
 
 Use a normal account on an authorized Mac with Go 1.25 or newer. You need Git and access to the private GitHub repository for the clone. The application uses AppKit and the built-in macOS tools ps, scutil, plutil, open and sqlite3 with JSON support. The vendor folder contains the purego library source, so testing and compilation work offline. No sudo is needed.
 
-**The private backup travels separately from GitHub.** Choose one setup method below. Both lead to the same build commands.
+**A clone now includes everything needed for recovery.** Keep `Logi-Config.zip` compressed and leave `archive.sha256` alongside it. No email attachment or manual copy is needed.
 
-### Option A — Clone main and add your backup
+### Clone the private repository
 
-1. Transfer **Logi-Backup-Only.zip** through an approved channel. Extract it in Downloads. Leave the inner `Logi-Config.zip` compressed. Check that `Logi-Config.zip` and `archive.sha256` are together in `~/Downloads/Logi-Backup-Only`.
-2. Open Terminal in a writable folder where you want to keep the project. Run each command separately. Stop if any command fails.
+Open Terminal in a writable local folder. Authenticate with a GitHub account that has access to this repository.
 
 ```sh
 git clone --branch main https://github.com/ibdavo/logi-restore-mac.git
 cd logi-restore-mac
-cp -n "$HOME/Downloads/Logi-Backup-Only/Logi-Config.zip" .
-cp -n "$HOME/Downloads/Logi-Backup-Only/archive.sha256" .
 ```
 
-If you already have **Logi-Config-GUI-v2.zip** or **Logi-Config-GUI-v3.zip**, you can copy those same two files from its extracted folder instead. Keep them beside go.mod. Never commit the personal backup, checksum or logs.
+For an existing clone, first move any earlier local copies of the ZIP and checksum outside the clone to preserve them. Save local edits, then run `git fetch origin`, `git switch main` and `git pull --ff-only origin main`. Rebuild below.
 
-If you previously cloned the feature branch, open Terminal in that clone, save any local edits, and run `git fetch origin`, `git switch main` and `git pull --ff-only origin main`. Keep the existing backup pair if it is current. Rebuild below.
+### Backup privacy
 
-### Option B — Use the complete ZIP without GitHub
-
-Extract **Logi-Config-GUI-v3.zip** into a writable folder. Leave the inner **Logi-Config.zip** compressed. In Terminal type `cd ` with a trailing space, drag the extracted **Logi-Config-GUI** folder into Terminal and press Return. The two private files are already included.
+The reviewed six-file snapshot retains two device profiles, assignments, device models and app preferences. It excludes Easy-Switch host history, serial number records, firmware history and analytics caches. The files are readable by anyone with access to the repository or a clone and can persist in Git history. Keep this repository private. Review access before adding collaborators. Keep raw backups, databases and logs out of Git.
 
 ### Compile and launch
 
@@ -82,7 +77,7 @@ Each run writes Logi-restore-<random>.log in the current working directory. UTC 
 - report_only_absent and unavailable_components are informational counts. These files may vary by installation. An absent diagnostic item does not prove a defect.
 - Exit 0 means the scan or requested operations completed. Exit 1 means review required, possibly after partial recovery. Exit 2 indicates usage or package setup error. Exit 3 indicates component warnings.
 
-The tool refuses unsafe paths, checks for running processes before writing, and checks for database journal files when settings.db is missing. Process checks are best effort. Keep the original archive intact for repeat runs. For a trusted digest from a separate source use -sha256 followed by the value. Developers can run make check. The optional private test uses LOGI_TEST_ARCHIVE and LOGI_TEST_SHA256 for the six-file bundle.
+The tool refuses unsafe paths, checks for running processes before writing, and checks for database journal files when settings.db is missing. Process checks are best effort. Keep the original archive intact for repeat runs. For a trusted digest from a separate source use -sha256 followed by the value. Developers can run make check. Tests validate the bundled backup in a temporary folder. To test an alternate six-file bundle set LOGI_TEST_ARCHIVE and LOGI_TEST_SHA256 together.
 
 ## Interpreting missing files
 
@@ -103,6 +98,6 @@ The additional files reviewed are listed below. Sizes are uncompressed source by
 | app_permissions.json | 361 | Keep workplace feature controls |
 | card_presets/card_presets_osx.json | 268,928 | Reference only. Source file digest differs from the source installation record |
 
-IT-reference contains two JSON catalogs from build 900669 (3.10.1050079) for comparison. The program never installs these files. Different digests can reflect later updates. Use the authorized installer for missing application resources. No automatic copy runs in /Library or /Applications.
+The separate offline GUI package’s IT-reference folder contains two JSON catalogs from build 900669 (3.10.1050079) for comparison. The program never installs these files. Different digests can reflect later updates. Use the authorized installer for missing application resources. No automatic copy runs in /Library or /Applications.
 
 For a repeatable build use the extracted source directory and keep the compiled tool alongside its data. If Go reports a missing module, verify Terminal is inside the extracted folder containing go.mod. If the host lookup fails, Flow is skipped and the other files are evaluated independently. A fresh preview checks the result. Verify startup on the destination Mac separately.

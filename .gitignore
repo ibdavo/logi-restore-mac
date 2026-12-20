@@ -2,4 +2,4 @@
 *.db*
 *.log
 /logi-restore
-/archive.sha256
+!/Logi-Config.zip
