@@ -1,27 +1,38 @@
-# Logi configuration recovery for macOS
+# Logi Config Repair for macOS
 
-**Terminal utility. No graphical interface.** Default mode previews changes. Use the six-file package for this version.
+Use this Go utility to find and restore up to six missing Options+ configuration files. The native Mac window shows what it found and asks before copying. It keeps existing files, including files that differ from the backup. It cannot repair the Options+ application or install its services.
 
-Extract the outer ZIP. Keep Logi-Config.zip compressed beside archive.sha256 and the Go files. This is a personal backup containing device and application metadata. Transfer it only through a channel authorized by your workplace. It contains no application, installer or compiled executable.
+## Compile and open the window
 
-## Run on the work Mac
+Use a normal account on an authorized Mac with Go 1.25 or newer installed. The ZIP includes the Go source for the purego library in vendor. The build uses the Mac's AppKit framework and works offline. The utility also uses macOS ps, scutil, plutil, open and sqlite3 with JSON support. No sudo or extra package downloads are needed.
 
-Requires a normal Mac user account, Go 1.25 or newer, macOS ps, scutil, plutil and sqlite3 with JSON support. No sudo, internet or additional packages. In Terminal type cd and a space, drag the extracted Logi-Config-Extended folder into Terminal and press Return. Run each command separately and stop if a test or build fails.
+1. Extract **Logi-Config-GUI.zip** into a writable local folder. Leave the inner **Logi-Config.zip** compressed. Keep archive.sha256, vendor and the source files together.
+2. Open Terminal. Type `cd ` with a trailing space, drag the extracted **Logi-Config-GUI** folder into Terminal and press Return.
+3. Run the commands below one at a time. Stop if a test or build fails.
 
 ```sh
+go version
 export GOTOOLCHAIN=local GOPROXY=off CGO_ENABLED=0
-go test ./...
-go build -o logi-restore .
-./logi-restore
+go test -mod=vendor ./...
+go build -mod=vendor -o logi-restore .
+./logi-restore -gui
 ```
 
-Preview is read-only for Options+. Review PLAN, REVIEW and REPORT ONLY messages. If there are missing portable files and the app and agent are installed, quit Options+ and its user agent using Activity Monitor before applying. If a managed agent restarts, ask IT for help.
+Keep Terminal open while using the window. Close the window with its red close button. On later visits, open Terminal in the same folder and run just `./logi-restore -gui`. Build on the destination Mac so Go selects its processor automatically.
 
-```sh
-./logi-restore -apply
-```
+## Using the window
 
-Reopen Options+ and check startup and assignments. Run preview again. If a missing-files alert remains, preserve its exact wording and the log for IT. Do not delete existing files to force replacement.
+1. Choose **Scan**. Green means present or verified. Amber means the file differs and was preserved. Red means missing or requiring review. Read the text beside each file.
+2. If files are missing, quit Options+ and its user agent in Activity Monitor and scan again. **Repair** becomes available when there are gaps, the backup passes checks, the app and agent are installed and idle, and the scan has no blocking errors. Ask IT if a managed agent restarts. Leave journal files and existing preferences in place.
+3. Choose **Repair** and confirm. The program rechecks paths and copies only missing files. Check the copied and verified totals. If they differ, review the log before reopening Options+.
+4. **View Log** opens the latest report in a text editor. **Export Log** saves a separate Logi-report-*.txt in your Downloads folder. Export the repair report before choosing Verify if you want a copy of that specific run. Each original log remains in the launch folder.
+5. Choose **Verify** for a new read-only scan. Reopen Options+ and check startup and assignments. If the missing-files message remains, save its exact text along with the log for IT.
+
+The package includes private device and application metadata. Use an approved transfer channel. Logs contain local paths. Review them before sharing. The utility does not email or upload anything.
+
+## Optional command line
+
+Run `./logi-restore` for a read-only preview. Run `./logi-restore -apply` to request missing-file recovery without a graphical confirmation. The CLI exit codes below apply to these commands. Scan and Verify both log as PREVIEW, and Repair logs as APPLY.
 
 ## How paths work
 

@@ -63,6 +63,9 @@ func (r *run) auditInstallation() {
 			r.Printf("MANIFEST inaccessible %q error=%v", p, err)
 		}
 	}
+	r.checked = checked
+	r.manifestGaps = absent
+	r.unreadable = unknown
 	r.Printf("MANIFEST before repair checked=%d absent=%d inaccessible=%d. Presence only. Ask IT to review missing installed resources.", checked, absent, unknown)
 }
 func (r *run) flowData(b []byte) ([]byte, error) {

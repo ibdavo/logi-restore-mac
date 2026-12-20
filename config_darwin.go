@@ -102,6 +102,8 @@ func (r *run) process(data []byte, ready bool) error {
 	paths := append([]string{destination + "/" + db}, portable...)
 	for i, b := range append([][]byte{data}, r.extra...) {
 		path := paths[i]
+		r.rows[i] = "Review"
+		beforeVerified, beforeSkipped, beforeDiff := r.verified, r.skipped, r.different
 		if path == destination+"/"+flow {
 			rendered, err := r.flowData(b)
 			if err != nil {
@@ -116,6 +118,17 @@ func (r *run) process(data []byte, ready bool) error {
 		if e := r.copyOne(b, ready, filepath.Dir(path), filepath.Base(path)); e != nil {
 			r.Printf("REVIEW %s: %v", path, e)
 			failures = append(failures, fmt.Errorf("%s: %w", path, e))
+		} else {
+			switch {
+			case r.verified > beforeVerified:
+				r.rows[i] = "Copied and verified"
+			case r.different > beforeDiff:
+				r.rows[i] = "Different, preserved"
+			case r.skipped > beforeSkipped:
+				r.rows[i] = "Present"
+			default:
+				r.rows[i] = "Missing"
+			}
 		}
 	}
 	return errors.Join(failures...)

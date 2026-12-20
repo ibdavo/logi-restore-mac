@@ -51,10 +51,16 @@ func (a *audit) flush() error {
 }
 
 type run struct {
-	published               []string
-	extra                   [][]byte
-	absent, gaps, different int
-	audit                   *audit
+	exitCode                          int
+	rows                              [6]string
+	checked, manifestGaps, unreadable int
+	available                         bool
+	busy                              bool
+	report                            string
+	published                         []string
+	extra                             [][]byte
+	absent, gaps, different           int
+	audit                             *audit
 	*log.Logger
 	home, source, digest               string
 	apply                              bool
@@ -308,10 +314,12 @@ func (r *run) copyOne(data []byte, ready bool, destination, name string) error {
 }
 func (r *run) execute() error {
 	ready := r.inventory()
+	r.available = ready
 	r.diagnostics()
 	r.auditInstallation()
 	if !r.apply {
 		if e := r.idle(); e != nil {
+			r.busy = true
 			r.Printf("apply readiness warning: %v", e)
 		}
 	}
@@ -322,6 +330,7 @@ func (r *run) execute() error {
 	return r.process(data, ready)
 }
 func start() int {
+	gui := flag.Bool("gui", false, "open native Mac window")
 	apply := flag.Bool("apply", false, "copy missing settings after checks")
 	src := flag.String("zip", defaultArchive(), "trusted backup path")
 	digest := flag.String("sha256", "", "trusted archive SHA-256 (defaults to adjacent archive.sha256)")
@@ -344,6 +353,16 @@ func start() int {
 		fmt.Fprintln(os.Stderr, e)
 		return 1
 	}
+	if *gui {
+		if *apply {
+			fmt.Fprintln(os.Stderr, "Use Repair inside the window")
+			return 2
+		}
+		return window(u.HomeDir, path, *digest)
+	}
+	return perform(&run{home: u.HomeDir, source: path, digest: strings.ToLower(*digest), apply: *apply, idle: idle})
+}
+func perform(r *run) int {
 	f, e := os.CreateTemp(".", "Logi-restore-*.log")
 	if e != nil {
 		fmt.Fprintln(os.Stderr, e)
@@ -352,10 +371,11 @@ func start() int {
 	name, _ := filepath.Abs(f.Name())
 	a := &audit{file: f}
 	logger := log.New(a, "", log.Ldate|log.Ltime|log.LUTC)
-	r := run{Logger: logger, home: u.HomeDir, source: path, digest: strings.ToLower(*digest), apply: *apply, idle: idle}
+	r.Logger = logger
+	r.report = name
 	r.audit = a
 	mode := "PREVIEW"
-	if *apply {
+	if r.apply {
 		mode = "APPLY"
 	}
 	r.Printf("Logi restore v1 %s UTC log=%q", mode, name)
