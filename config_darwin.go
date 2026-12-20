@@ -14,17 +14,17 @@ import (
 
 const prefs = "Library/Preferences/com.logi.optionsplus.plist"
 
-var portable = []string{destination + "/cc_config.json", destination + "/config.json", prefs}
+var portable = []string{destination + "/cc_config.json", destination + "/config.json", prefs, destination + "/" + cross, destination + "/" + flow}
 
 func (r *run) loadExtras(z *zip.Reader) error {
 	r.extra = nil
 	if len(z.File) == 1 {
 		return nil
 	}
-	if len(z.File) != 4 {
+	if len(z.File) != 4 && len(z.File) != 6 {
 		return errors.New("unexpected configuration set")
 	}
-	for i, path := range portable {
+	for i, path := range portable[:len(z.File)-1] {
 		entry := z.File[i+1]
 		if entry.Name != "User/"+path || !entry.Mode().IsRegular() || entry.UncompressedSize64 > 65536 {
 			return errors.New("unexpected config path, type or size")
@@ -38,7 +38,15 @@ func (r *run) loadExtras(z *zip.Reader) error {
 		if e != nil || len(b) > 65536 || bytes.Contains(b, []byte("/Users/")) {
 			return fmt.Errorf("invalid or nonportable %s", path)
 		}
-		if path == prefs {
+		if path == destination+"/"+cross {
+			if string(b) != "null" {
+				return errors.New("unexpected device placeholder")
+			}
+		} else if path == destination+"/"+flow {
+			if string(b) != template {
+				return errors.New("invalid Flow template")
+			}
+		} else if path == prefs {
 			cmd := execPlist(b)
 			if cmd != nil {
 				return cmd
@@ -68,7 +76,7 @@ func execPlist(b []byte) error {
 	return e
 }
 func (r *run) diagnostics() {
-	for _, p := range []string{"permissions.json", "macros.db", "privacy_settings.db", "flow/config.xml", "CrossSupportedDevices.json",
+	for _, p := range []string{"permissions.json", "macros.db", "privacy_settings.db",
 		"/Library/Application Support/Logi/LogiOptionsPlus/current.json",
 		"/Library/Application Support/Logi/LogiOptionsPlus/installation.json",
 		"/Library/Application Support/Logi/LogiOptionsPlus/devices.json",
@@ -94,6 +102,16 @@ func (r *run) process(data []byte, ready bool) error {
 	paths := append([]string{destination + "/" + db}, portable...)
 	for i, b := range append([][]byte{data}, r.extra...) {
 		path := paths[i]
+		if path == destination+"/"+flow {
+			rendered, err := r.flowData(b)
+			if err != nil {
+				r.Printf("REVIEW Flow skipped %v", err)
+				failures = append(failures, err)
+				continue
+			}
+			b = rendered
+			r.Printf("ADAPT Flow using destination LocalHostName sha256=%s", hash(b))
+		}
 		r.Printf("MAP User/%s -> %q", path, filepath.Join(r.home, path))
 		if e := r.copyOne(b, ready, filepath.Dir(path), filepath.Base(path)); e != nil {
 			r.Printf("REVIEW %s: %v", path, e)

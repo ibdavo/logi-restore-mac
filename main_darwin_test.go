@@ -170,7 +170,7 @@ func TestPrivateBackup(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	if r.copied != 4 || r.skipped != 4 || r.verified != 4 {
+	if r.copied != 6 || r.skipped != 6 || r.verified != 6 {
 		t.Fatal("unexpected totals")
 	}
 }
@@ -191,6 +191,26 @@ func TestDifferentMac(t *testing.T) {
 		b, e := os.ReadFile(filepath.Join(r.home, path))
 		if e != nil || string(b) != want {
 			t.Fatal(path, e)
+		}
+	}
+}
+
+func TestMachineMapping(t *testing.T) {
+	b, e := renderFlow("Work-Mac-2")
+	if e != nil || string(b) != `<config hostId = "Work-Mac-2.local"/>` {
+		t.Fatal(e)
+	}
+	for _, host := range []string{"", "a.local", "bad/name", `a"b`} {
+		if _, e := renderFlow(host); e == nil {
+			t.Fatal(host)
+		}
+	}
+	if manifestPath("/Volumes/Teams/New User", "/Users/old/"+destination+"/"+cross) != "/Volumes/Teams/New User/"+destination+"/"+cross {
+		t.Fatal("home mapping")
+	}
+	for _, path := range []string{"/etc/config", "/Applications/logioptionsplus.app/../../etc/config"} {
+		if manifestPath("/Users/work", path) != "" {
+			t.Fatal("unexpected path")
 		}
 	}
 }

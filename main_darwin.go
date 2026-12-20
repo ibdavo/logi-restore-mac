@@ -309,6 +309,7 @@ func (r *run) copyOne(data []byte, ready bool, destination, name string) error {
 func (r *run) execute() error {
 	ready := r.inventory()
 	r.diagnostics()
+	r.auditInstallation()
 	if !r.apply {
 		if e := r.idle(); e != nil {
 			r.Printf("apply readiness warning: %v", e)
