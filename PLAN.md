@@ -9,3 +9,7 @@ Recover a missing Options+ settings database for the current macOS user from a t
 5. Accept after local Go tests, vet, Intel and Apple silicon builds, actual archive preview and isolated copy/repeat test. Real workplace compatibility and profile behavior require a separate authorized Mac trial.
 
 Prerequisites include a Go toolchain, macOS system tools, a trusted backup and workplace approval. Existing settings migration, OS permissions, pairing and repair of missing binaries remain outside this utility. Avoid changing an existing profile because it may contain newer work-specific settings.
+
+## Configuration-only revision for issue #3
+
+Compare portable JSON preferences, the preference plist and consolidated database independently. Resolve logical User/ paths against the destination account. Strip source display, host, login, onboarding and permission flags from JSON. Remove stale artwork paths from the packaged snapshot. Keep machine and installation state diagnostic-only. Validate each input before publishing any, retain per-file logs, and test mixed missing and populated targets under a different home. No app, installer or executable payload.
