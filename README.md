@@ -1,49 +1,48 @@
-# Logi Restore for macOS
+# Logi configuration recovery for macOS
 
-This utility fills one gap in an existing Options+ installation. It can copy a missing settings.db from the enclosed personal backup. It never merges, replaces or deletes existing settings. If Options+ already created a default database, expect a skip. A different file hash alone does not establish corruption or a difference in device assignments.
+Extract the outer ZIP. Keep Logi-Config.zip compressed beside archive.sha256 and the Go files. This is a personal backup containing device and application metadata. Transfer it only through a channel authorized by your workplace. It contains no application, installer or compiled executable.
 
-## Requirements
+## Run on the work Mac
 
-- An authorized work Mac with Options+ installed for your user. Use the same or a compatible Options+ version. Check with IT before transferring personal settings or running code.
-- Go 1.25 or newer already installed, macOS Terminal, /bin/ps and /usr/bin/sqlite3 with JSON support. No network, package downloads, administrator account or sudo required.
-- A writable local directory and a trusted ZIP with a single consolidated settings.db. Keep both ZIPs private. They can include device identifiers, local paths and account metadata. A checksum alongside a ZIP detects accidental corruption. Compare with the trusted original separately to detect substitution.
-
-## Build and preview
-
-Extract the outer ZIP. Leave Logi-Settings.zip compressed. In Terminal type cd followed by a space, drag the extracted Logi-Restore folder into Terminal and press Return. Run these commands one at a time. Stop on build or test failure.
+Requires a normal Mac user account, Go 1.25 or newer, macOS ps, plutil and sqlite3 with JSON support. No sudo, internet or additional packages. In Terminal type cd and a space, drag the extracted Logi-Config-Repair folder into Terminal and press Return. Run each command separately and stop if a test or build fails.
 
 ```sh
-go version
 export GOTOOLCHAIN=local GOPROXY=off CGO_ENABLED=0
 go test ./...
 go build -o logi-restore .
-./logi-restore -sha256 "$(cat archive.sha256)"
+./logi-restore
 ```
 
-Preview writes a private log and uses temporary validation files. It does not change your Options+ folders. Review the SUMMARY and all warnings before proceeding.
-
-## Restore a missing file
-
-Only proceed for a missing database on a working installation. Quit Options+ and its agent using Activity Monitor. If the agent restarts automatically, consult IT. Do not disable management controls or remove journal files. Run from the same directory.
+Preview is read-only for Options+. Review PLAN, REVIEW and REPORT ONLY messages. If there are missing portable files and the app and agent are installed, quit Options+ and its user agent using Activity Monitor before applying. If a managed agent restarts, ask IT for help.
 
 ```sh
-./logi-restore -sha256 "$(cat archive.sha256)" -apply
+./logi-restore -apply
 ```
 
-The destination is ~/Library/Application Support/LogiOptionsPlus/settings.db. The tool checks for matching process names twice around staging, excluding the updater. Process checks are best effort. A same-directory hard link prevents overwriting a database created concurrently. Missing directories may be created. No system files are changed.
+Reopen Options+ and check startup and assignments. Run preview again. If a missing-files alert remains, preserve its exact wording and the log for IT. Do not delete existing files to force replacement.
 
-## Read the result
+## How paths work
 
-Each run creates Logi-restore-<random>.log in the current directory with UTC times, component paths, file sizes, SHA-256 checksums, decisions, errors and totals. Keep logs private because paths can identify your account. Startup and usage errors appear in Terminal. No database contents are logged.
+The program looks beside the compiled executable for its archive and digest. Keep them together. It gets the home directory from the current macOS account, including nonstandard home locations. It uses a fixed list of destinations rather than extracting arbitrary paths. The archive's root settings.db is mapped to the same support directory as the JSON files.
 
-- copied=1 verified=1 means the published bytes matched the backup. Reopen Options+ and test device assignments. This does not verify application compatibility.
-- skipped=1 means an existing file was preserved. For differing settings use the approved Options+ backup restore workflow. Never delete a database to force this utility to copy.
-- copied=1 verified=0 means publication occurred but verification failed. Stop and have IT inspect the file and log before reopening Options+. There is no automatic rollback.
-- unavailable_components counts missing or inaccessible standard paths. The app and agent are mandatory for copying. Updater and launch files are advisory. These checks do not verify code signatures, pairing, permissions or service health. IT must repair missing software.
-- Exit 0 means completed preview, verified copy or matching file. Exit 1 means review required, including conflicts. Exit 2 means usage error. Exit 3 means component warnings. Check the mode and counters even on exit 0.
+| File | Location relative to the work account's home | Content |
+|---|---|---|
+| settings.db | Library/Application Support/LogiOptionsPlus | Consolidated profiles with stale source icon paths and some account metadata removed |
+| config.json | Library/Application Support/LogiOptionsPlus | Device onboarding and migration lists |
+| cc_config.json | Library/Application Support/LogiOptionsPlus | Interface preferences without the source host ID |
+| com.logi.optionsplus.plist | Library/Preferences | Four Mac interface preferences |
 
-## Repeat recovery
+Each file is checked independently. Existing files stay intact even when different. Changes to the supplied snapshot and JSON files have passed structural checks only. Options+ may regenerate preferences or expect different fields. The tool does not infer a startup dependency from absence alone.
 
-Keep the original package unchanged. For a future backup use a trusted, consistent SQLite snapshot that includes committed journal changes. Never copy a live database on its own. ZIP just settings.db at archive root. Both ZIP and extracted file must be at most 32 MiB. On the trusted source Mac record the archive digest with shasum -a 256 and provide its 64-character value via -sha256 and the new path via -zip. Preview again. Other database formats or future schemas may fail validation.
+## Recovery and logging
 
-See PLAN.md for the proposal, scope and acceptance criteria. Developers can run make check for formatting, vet, tests and both architectures. The private archive test is optional and uses LOGI_TEST_ARCHIVE and LOGI_TEST_SHA256. No private backup belongs in source control.
+The program checks the adjacent SHA-256 digest, the fixed ZIP layout, SQLite integrity and profile structure, JSON parsing and plist syntax before copying. The supplied digest detects accidental corruption. It cannot authenticate a replaced package. Standard app and agent executable paths are required to copy. Other component and machine-specific checks are advisory. No installation metadata, permissions, cookies, Flow identities or launch services are transferred.
+
+Each run writes Logi-restore-<random>.log in the current working directory. UTC events show the mapping, sizes, hashes, decisions, copy results and verification. Logs include personal paths. Keep them private. Usage and startup errors appear in Terminal.
+
+- initially_missing_config counts gaps before copying. different_preserved counts existing files with different hashes. Journal changes are excluded from database comparisons.
+- RESULT lists every destination published. Compare copied and verified. If they differ, stop and have IT review the log. Each file is published independently with no overwrite. There is no batch rollback.
+- report_only_absent and unavailable_components are informational counts. These files may vary by installation. An absent diagnostic item does not prove a defect.
+- Exit 0 means the scan or requested operations completed. Exit 1 means review required, possibly after partial recovery. Exit 2 indicates usage or package setup error. Exit 3 indicates component warnings.
+
+The tool refuses unsafe paths, checks for running processes before writing, and checks for database journal files when settings.db is missing. Process checks are best effort. Keep the original archive intact for repeat runs. For a trusted digest from a separate source use -sha256 followed by the value. Developers can run make check. The optional private test uses LOGI_TEST_ARCHIVE and LOGI_TEST_SHA256 for the four-file bundle.

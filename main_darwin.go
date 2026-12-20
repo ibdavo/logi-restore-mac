@@ -51,7 +51,10 @@ func (a *audit) flush() error {
 }
 
 type run struct {
-	audit *audit
+	published               []string
+	extra                   [][]byte
+	absent, gaps, different int
+	audit                   *audit
 	*log.Logger
 	home, source, digest               string
 	apply                              bool
@@ -117,7 +120,10 @@ func (r *run) backup() ([]byte, error) {
 	if e != nil {
 		return nil, e
 	}
-	if len(z.File) != 1 || z.File[0].Name != db || !z.File[0].Mode().IsRegular() || z.File[0].UncompressedSize64 > limit {
+	if err := r.loadExtras(z); err != nil {
+		return nil, err
+	}
+	if len(z.File) == 0 || z.File[0].Name != db || !z.File[0].Mode().IsRegular() || z.File[0].UncompressedSize64 > limit {
 		return nil, errors.New("expected only a regular settings.db up to 32 MiB")
 	}
 	f, e := z.File[0].Open()
@@ -177,9 +183,9 @@ func (r *run) checkSidecars(root *os.Root) error {
 	}
 	return nil
 }
-func (r *run) restore(data []byte, ready bool) error {
+func (r *run) copyOne(data []byte, ready bool, destination, name string) error {
 	path := filepath.Join(r.home, destination)
-	r.Printf("destination=%q", filepath.Join(path, db))
+	r.Printf("destination=%q", filepath.Join(path, name))
 	parent, e := os.OpenRoot(r.home)
 	if e != nil {
 		return e
@@ -189,7 +195,8 @@ func (r *run) restore(data []byte, ready bool) error {
 		info, err := parent.Lstat(part)
 		if errors.Is(err, os.ErrNotExist) {
 			if !r.apply {
-				r.Printf("PLAN create missing directories and copy %s if prerequisites pass", db)
+				r.gaps++
+				r.Printf("PLAN create missing directories and copy %s if prerequisites pass", name)
 				return nil
 			}
 			if !ready {
@@ -214,19 +221,21 @@ func (r *run) restore(data []byte, ready bool) error {
 		defer parent.Close()
 	}
 	root := parent
-	info, e := root.Lstat(db)
+	info, e := root.Lstat(name)
 	if e == nil {
 		r.skipped++
 		if !info.Mode().IsRegular() {
 			return errors.New("refusing non-regular destination")
 		}
-		current, err := readFile(filepath.Join(path, db))
+		current, err := readFile(filepath.Join(path, name))
 		if err != nil {
 			return err
 		}
-		r.Printf("SKIP existing %s bytes=%d sha256=%s. Main file comparison excludes live journal changes.", db, len(current), hash(current))
+		r.Printf("SKIP existing %s bytes=%d sha256=%s. Main file comparison excludes live journal changes.", name, len(current), hash(current))
 		if !bytes.Equal(current, data) {
-			return errors.New("existing settings differ. Preserved unchanged. Use approved Options+ restore for migration")
+			r.different++
+			r.Print("DIFFERENT preserved unchanged")
+			return nil
 		}
 		r.Print("main file matches. Nothing copied")
 		return nil
@@ -234,12 +243,13 @@ func (r *run) restore(data []byte, ready bool) error {
 	if !errors.Is(e, os.ErrNotExist) {
 		return e
 	}
-	r.Print("MISSING settings.db")
-	if e = r.checkSidecars(root); e != nil {
+	r.gaps++
+	r.Printf("MISSING %s", name)
+	if e = r.sidecars(root, name); e != nil {
 		return e
 	}
 	if !r.apply {
-		r.Print("PLAN copy settings.db after prerequisites pass")
+		r.Printf("PLAN copy %s after prerequisites pass", name)
 		return nil
 	}
 	if !ready {
@@ -273,18 +283,19 @@ func (r *run) restore(data []byte, ready bool) error {
 	if e = r.idle(); e != nil {
 		return e
 	}
-	if e = r.checkSidecars(root); e != nil {
+	if e = r.sidecars(root, name); e != nil {
 		return e
 	}
 	if e = r.audit.flush(); e != nil {
 		return fmt.Errorf("audit log unavailable before publication: %w", e)
 	}
-	if e = root.Link(stage, db); e != nil {
+	if e = root.Link(stage, name); e != nil {
 		return fmt.Errorf("exclusive publish failed: %w", e)
 	}
 	r.copied++
-	r.Printf("COPIED %q -> %q bytes=%d", r.source+"!/"+db, filepath.Join(path, db), len(data))
-	saved, e := readFile(filepath.Join(path, db))
+	r.published = append(r.published, filepath.Join(path, name))
+	r.Printf("COPIED %q -> %q bytes=%d", r.source+"!/"+r.entry(destination, name), filepath.Join(path, name), len(data))
+	saved, e := readFile(filepath.Join(path, name))
 	if e != nil {
 		return e
 	}
@@ -297,6 +308,7 @@ func (r *run) restore(data []byte, ready bool) error {
 }
 func (r *run) execute() error {
 	ready := r.inventory()
+	r.diagnostics()
 	if !r.apply {
 		if e := r.idle(); e != nil {
 			r.Printf("apply readiness warning: %v", e)
@@ -306,15 +318,18 @@ func (r *run) execute() error {
 	if e != nil {
 		return e
 	}
-	return r.restore(data, ready)
+	return r.process(data, ready)
 }
 func start() int {
 	apply := flag.Bool("apply", false, "copy missing settings after checks")
-	src := flag.String("zip", "Logi-Settings.zip", "trusted backup path")
-	digest := flag.String("sha256", "", "trusted archive SHA-256 (required)")
+	src := flag.String("zip", defaultArchive(), "trusted backup path")
+	digest := flag.String("sha256", "", "trusted archive SHA-256 (defaults to adjacent archive.sha256)")
 	flag.Parse()
+	if *digest == "" {
+		*digest = defaultHash(*src)
+	}
 	if os.Geteuid() == 0 || flag.NArg() != 0 || len(*digest) != 64 {
-		fmt.Fprintln(os.Stderr, "Run as your normal user with -sha256 and no positional arguments.")
+		fmt.Fprintln(os.Stderr, "Run as your normal user from the extracted package with archive.sha256 next to the ZIP.")
 		flag.Usage()
 		return 2
 	}
@@ -350,7 +365,10 @@ func start() int {
 	} else if r.missing > 0 {
 		status = 3
 	}
-	r.Printf("SUMMARY mode=%s copied=%d verified=%d skipped=%d unavailable_components=%d moved=0 overwritten=0 exit=%d log=%q", mode, r.copied, r.verified, r.skipped, r.missing, status, name)
+	for _, p := range r.published {
+		r.Printf("RESULT copied %q", p)
+	}
+	r.Printf("SUMMARY mode=%s copied=%d verified=%d skipped=%d initially_missing_config=%d different_preserved=%d report_only_absent=%d unavailable_components=%d moved=0 overwritten=0 exit=%d log=%q", mode, r.copied, r.verified, r.skipped, r.gaps, r.different, r.absent, r.missing, status, name)
 	if err := errors.Join(a.flush(), f.Close()); err != nil {
 		fmt.Fprintln(os.Stderr, "Log flush failed", err)
 		return 1

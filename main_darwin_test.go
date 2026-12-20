@@ -28,25 +28,25 @@ func write(t *testing.T, path string, b []byte) {
 func TestRestore(t *testing.T) {
 	r, path := fixture(t)
 	data := []byte("test")
-	if e := r.restore(data, true); e != nil {
+	if e := r.process(data, true); e != nil {
 		t.Fatal(e)
 	}
 	if _, e := os.Stat(filepath.Dir(path)); !os.IsNotExist(e) {
 		t.Fatal("preview changed destination")
 	}
 	r.apply = true
-	if e := r.restore(data, false); e == nil {
+	if e := r.process(data, false); e == nil {
 		t.Fatal("missing software allowed")
 	}
 	for range 2 {
-		if e := r.restore(data, true); e != nil {
+		if e := r.process(data, true); e != nil {
 			t.Fatal(e)
 		}
 	}
 	if r.copied != 1 || r.verified != 1 || r.skipped != 1 {
 		t.Fatal("incorrect counts")
 	}
-	if e := r.restore([]byte("different"), true); e == nil {
+	if e := r.process([]byte("different"), true); e != nil || r.different != 1 {
 		t.Fatal("expected conflict")
 	}
 	b, e := os.ReadFile(path)
@@ -86,7 +86,7 @@ func TestGuardrails(t *testing.T) {
 			default:
 				write(t, path+kind, nil)
 			}
-			if e := r.restore([]byte("new"), true); e == nil || r.copied != 0 {
+			if e := r.process([]byte("new"), true); e == nil || r.copied != 0 {
 				t.Fatal("unsafe copy")
 			}
 			if kind == "race" {
@@ -166,11 +166,31 @@ func TestPrivateBackup(t *testing.T) {
 	}
 	r.apply = true
 	for range 2 {
-		if e = r.restore(b, true); e != nil {
+		if e = r.process(b, true); e != nil {
 			t.Fatal(e)
 		}
 	}
-	if r.copied != 1 || r.skipped != 1 || r.verified != 1 {
+	if r.copied != 4 || r.skipped != 4 || r.verified != 4 {
 		t.Fatal("unexpected totals")
+	}
+}
+func TestDifferentMac(t *testing.T) {
+	r, _ := fixture(t)
+	r.home = filepath.Join(r.home, "Work User")
+	target := filepath.Join(r.home, destination, "config.json")
+	write(t, target, []byte("work"))
+	r.extra = [][]byte{[]byte("cc"), []byte("personal"), []byte("plist")}
+	if e := r.process([]byte("db"), true); e != nil || r.gaps != 3 || r.copied != 0 {
+		t.Fatal(e, r.gaps)
+	}
+	r.apply = true
+	if e := r.process([]byte("db"), true); e != nil || r.copied != 3 || r.verified != 3 {
+		t.Fatal(e, r.copied)
+	}
+	for path, want := range map[string]string{prefs: "plist", destination + "/config.json": "work", destination + "/cc_config.json": "cc", destination + "/settings.db": "db"} {
+		b, e := os.ReadFile(filepath.Join(r.home, path))
+		if e != nil || string(b) != want {
+			t.Fatal(path, e)
+		}
 	}
 }
