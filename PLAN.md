@@ -21,3 +21,7 @@ Restore the null device placeholder and render Flow XML using the destination Bo
 ## Native interface for issue #5
 
 Use Go and AppKit through a vendored purego bridge. Reuse the recovery engine, gate Repair on a current preview and confirmation, display per-file outcomes and keep a separate log for every pass. Accept after offline build checks for Intel and Apple silicon, GUI smoke test on this Mac and verification of the source archive. Keep private inputs outside Git. No additional spending.
+
+## Safe exit for issue #6
+
+Exit, window close and application quit must wait until perform returns after log sync and close. Reject duplicate work while pending. Leave errors visible for review. Test idle and queued termination, then rebuild the offline package.
