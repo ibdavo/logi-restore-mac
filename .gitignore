@@ -1,0 +1,5 @@
+*.zip
+*.db*
+*.log
+/logi-restore
+/archive.sha256
