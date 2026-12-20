@@ -2,13 +2,35 @@
 
 Use this Go utility to find and restore up to six missing Options+ configuration files. The native Mac window shows what it found and asks before copying. It keeps existing files, including files that differ from the backup. It cannot repair the Options+ application or install its services.
 
-## Compile and open the window
+## Set up the GUI on your work Mac
 
-Use a normal account on an authorized Mac with Go 1.25 or newer installed. The ZIP includes the Go source for the purego library in vendor. The build uses the Mac's AppKit framework and works offline. The utility also uses macOS ps, scutil, plutil, open and sqlite3 with JSON support. No sudo or extra package downloads are needed.
+Use a normal account on an authorized Mac with Go 1.25 or newer. You need Git and access to the private GitHub repository for the clone. The application uses AppKit and the built-in macOS tools ps, scutil, plutil, open and sqlite3 with JSON support. The vendor folder contains the purego library source, so testing and compilation work offline. No sudo is needed.
 
-1. Extract **Logi-Config-GUI.zip** into a writable local folder. Leave the inner **Logi-Config.zip** compressed. Keep archive.sha256, vendor and the source files together.
-2. Open Terminal. Type `cd ` with a trailing space, drag the extracted **Logi-Config-GUI** folder into Terminal and press Return.
-3. Run the commands below one at a time. Stop if a test or build fails.
+**The private backup travels separately from GitHub.** Choose one setup method below. Both lead to the same build commands.
+
+### Option A — Clone main and add your backup
+
+1. Transfer **Logi-Backup-Only.zip** through an approved channel. Extract it in Downloads. Leave the inner `Logi-Config.zip` compressed. Check that `Logi-Config.zip` and `archive.sha256` are together in `~/Downloads/Logi-Backup-Only`.
+2. Open Terminal in a writable folder where you want to keep the project. Run each command separately. Stop if any command fails.
+
+```sh
+git clone --branch main https://github.com/ibdavo/logi-restore-mac.git
+cd logi-restore-mac
+cp -n "$HOME/Downloads/Logi-Backup-Only/Logi-Config.zip" .
+cp -n "$HOME/Downloads/Logi-Backup-Only/archive.sha256" .
+```
+
+If you already have **Logi-Config-GUI-v2.zip** or **Logi-Config-GUI-v3.zip**, you can copy those same two files from its extracted folder instead. Keep them beside go.mod. Never commit the personal backup, checksum or logs.
+
+If you previously cloned the feature branch, open Terminal in that clone, save any local edits, and run `git fetch origin`, `git switch main` and `git pull --ff-only origin main`. Keep the existing backup pair if it is current. Rebuild below.
+
+### Option B — Use the complete ZIP without GitHub
+
+Extract **Logi-Config-GUI-v3.zip** into a writable folder. Leave the inner **Logi-Config.zip** compressed. In Terminal type `cd ` with a trailing space, drag the extracted **Logi-Config-GUI** folder into Terminal and press Return. The two private files are already included.
+
+### Compile and launch
+
+Run these commands from the folder containing go.mod. Stop if a test or build fails.
 
 ```sh
 go version
