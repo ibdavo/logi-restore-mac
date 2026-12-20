@@ -18,7 +18,7 @@ go build -mod=vendor -o logi-restore .
 ./logi-restore -gui
 ```
 
-Keep Terminal open while using the window. Close the window with its red close button. On later visits, open Terminal in the same folder and run just `./logi-restore -gui`. Build on the destination Mac so Go selects its processor automatically.
+Keep Terminal open while using the window. Choose **Exit** at the bottom right or use the red close button. If a scan, repair or verification is running, the window waits for it to finish and its log to close. On error the window stays open for review. Choose Exit again when ready. Avoid force quitting or closing Terminal while the tool is working. On later visits, open Terminal in the same folder and run just `./logi-restore -gui`. Build on the destination Mac so Go selects its processor automatically.
 
 ## Using the window
 

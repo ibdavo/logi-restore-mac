@@ -38,3 +38,28 @@ func TestExportLog(t *testing.T) {
 		t.Fatal("export data")
 	}
 }
+
+func TestExitAfterCompletion(t *testing.T) {
+	p := panel{}
+	if !p.allowExit() {
+		t.Fatal("idle exit blocked")
+	}
+	for _, tc := range []struct {
+		code, copied, verified int
+		want                   bool
+	}{{0, 6, 6, true}, {3, 0, 0, true}, {1, 1, 1, false}, {0, 1, 0, false}} {
+		p.pending = make(chan outcome, 1)
+		if p.allowExit() || p.allowExit() {
+			t.Fatal("closed during operation")
+		}
+		p.pending <- outcome{&run{copied: tc.copied, verified: tc.verified, report: "closed.log"}, tc.code}
+		if p.allowExit() {
+			t.Fatal("unprocessed result")
+		}
+		result := <-p.pending
+		p.pending = nil
+		if p.finishExit(result) != tc.want || p.exitRequested || p.finishExit(result) {
+			t.Fatal("incorrect exit decision", tc)
+		}
+	}
+}

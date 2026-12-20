@@ -57,6 +57,8 @@ type outcome struct {
 	code int
 }
 type panel struct {
+	exitButton                           id
+	exitRequested                        bool
 	home, src, digest                    string
 	win, summary, details, help, logName id
 	rows                                 [6]id
@@ -67,7 +69,7 @@ type panel struct {
 }
 
 func (p *panel) start(mode string) {
-	if p.pending != nil {
+	if p.pending != nil || p.exitRequested {
 		return
 	}
 	r := &run{home: p.home, source: p.src, digest: strings.ToLower(p.digest), idle: idle, apply: mode == "Repair"}
@@ -90,10 +92,9 @@ func (p *panel) start(mode string) {
 	for _, b := range p.buttons {
 		enabled(b, false)
 	}
-	enabled(send(p.win, "standardWindowButton:", 0), false)
 	label(p.summary, mode+" in progress…", "label")
 	label(p.details, "Checking the backup and local installation…", "secondaryLabel")
-	label(p.help, "Please keep this window open.", "secondaryLabel")
+	label(p.help, "Exit will wait for this operation to finish.", "secondaryLabel")
 	label(p.logName, "", "secondaryLabel")
 	for _, o := range p.rows {
 		label(o, "Checking…", "secondaryLabel")
@@ -112,10 +113,14 @@ func (p *panel) tick() {
 	select {
 	case result := <-p.pending:
 		p.pending = nil
+		if p.finishExit(result) {
+			terminateApp()
+			return
+		}
+		enabled(p.exitButton, true)
 		r := result.r
 		p.last = r
 		r.exitCode = result.code
-		enabled(send(p.win, "standardWindowButton:", 0), true)
 		for i, b := range p.buttons {
 			enabled(b, i < 3 || r.report != "")
 		}
@@ -168,6 +173,13 @@ func (p *panel) tick() {
 	}
 }
 func (p *panel) action(sender id) {
+	if sender == p.exitButton {
+		terminateApp()
+		return
+	}
+	if p.pending != nil || p.exitRequested {
+		return
+	}
 	for i, b := range p.buttons {
 		if b != sender {
 			continue
@@ -206,6 +218,13 @@ func window(home, src, digest string) int {
 	controller, err := objc.RegisterClass("LogiRecoveryController", objc.GetClass("NSObject"), nil, nil, []objc.MethodDef{
 		{Cmd: sel("handle:"), Fn: func(_ id, _ objc.SEL, sender id) { p.action(sender) }},
 		{Cmd: sel("poll:"), Fn: func(_ id, _ objc.SEL, _ id) { p.tick() }},
+		{Cmd: sel("windowShouldClose:"), Fn: func(_ id, _ objc.SEL, _ id) bool { return p.requestExit() }},
+		{Cmd: sel("applicationShouldTerminate:"), Fn: func(_ id, _ objc.SEL, _ id) uintptr {
+			if p.requestExit() {
+				return 1
+			}
+			return 0
+		}},
 		{Cmd: sel("windowWillClose:"), Fn: func(_ id, _ objc.SEL, _ id) { send(app, "terminate:", id(0)) }},
 	})
 	if err != nil {
@@ -213,6 +232,7 @@ func window(home, src, digest string) int {
 		return 1
 	}
 	target := send(id(controller), "new")
+	send(app, "setDelegate:", target)
 	p.win = send(send(cls("NSWindow"), "alloc"), "initWithContentRect:styleMask:backing:defer:", rect{0, 0, 704, 520}, 7, 2, false)
 	send(p.win, "setTitle:", str("Logi Config Repair"))
 	send(p.win, "setDelegate:", target)
@@ -251,11 +271,42 @@ func window(home, src, digest string) int {
 		p.rows[i] = text(454, y, 220, 14, "Awaiting scan")
 	}
 	p.help = text(28, 67, 650, 14, "Scan and Verify leave Options+ files unchanged.")
-	p.logName = text(28, 32, 647, 12, "Each scan creates a private log in the launch folder.")
+	p.logName = text(28, 32, 525, 12, "Each scan creates a private log in the launch folder.")
+	p.exitButton = send(cls("NSButton"), "buttonWithTitle:target:action:", str("Exit"), target, sel("handle:"))
+	add(p.exitButton, rect{568, 22, 111, 36})
 	send(cls("NSTimer"), "scheduledTimerWithTimeInterval:target:selector:userInfo:repeats:", 0.10, target, sel("poll:"), id(0), true)
 	send(p.win, "center")
 	send(p.win, "makeKeyAndOrderFront:", id(0))
 	send(app, "activateIgnoringOtherApps:", true)
 	send(app, "run")
 	return 0
+}
+
+// Only AppKit's main thread changes the panel. The worker posts its outcome
+// after perform has completed file verification, cleanup and audit closure.
+func (p *panel) allowExit() bool {
+	if p.pending == nil {
+		return true
+	}
+	p.exitRequested = true
+	return false
+}
+
+func (p *panel) requestExit() bool {
+	if p.allowExit() {
+		return true
+	}
+	enabled(p.exitButton, false)
+	label(p.help, "Exit requested. Waiting for the current operation and log to finish…", "secondaryLabel")
+	return false
+}
+
+func (p *panel) finishExit(result outcome) bool {
+	requested := p.exitRequested
+	p.exitRequested = false
+	return requested && result.code != 1 && result.r.copied == result.r.verified && result.r.report != ""
+}
+
+func terminateApp() {
+	send(send(cls("NSApplication"), "sharedApplication"), "terminate:", id(0))
 }
