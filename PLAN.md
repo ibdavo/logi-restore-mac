@@ -13,3 +13,7 @@ Prerequisites include a Go toolchain, macOS system tools, a trusted backup and w
 ## Configuration-only revision for issue #3
 
 Compare portable JSON preferences, the preference plist and consolidated database independently. Resolve logical User/ paths against the destination account. Strip source display, host, login and permission flags from JSON. Remove stale artwork paths from the packaged snapshot. Keep machine and installation state diagnostic-only. Validate each input before publishing any, retain per-file logs, and test mixed missing and populated targets under a different home. No app, installer or executable payload.
+
+## Additional file review for issue #4
+
+Restore the null device placeholder and render Flow XML using the destination Bonjour name. Require valid local host syntax and never copy Flow pairings. Retain the two versioned catalogs as separate reference data for authorized IT review. Leave consent, permissions, empty migration state and installer metadata on the target. Validate hostname substitution, partial reruns and extraction using README commands.
